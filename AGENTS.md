@@ -2,9 +2,9 @@
 
 ## Mission
 
-Connect the existing Rexburg Bounty Board mobile application directly to the project's existing Supabase backend. The production application must use real authenticated users and real database records. Do not use mock data, seeded demo users, fake bounties, simulated notifications, in-memory persistence, or AsyncStorage as a substitute for backend data.
+Maintain and complete the existing Rexburg Bounty Board mobile application's Supabase integration. The production application must use real authenticated users and real database records. Do not use mock data, seeded demo users, fake bounties, simulated notifications, in-memory persistence, or AsyncStorage as a substitute for backend data.
 
-Preserve the current visual design and user flows wherever practical. Replace the demo data and demo state-management layer with a properly structured Supabase data layer.
+Preserve the current visual design and user flows wherever practical. Extend the existing feature repositories rather than reintroducing demo state or building a parallel data layer.
 
 ## Non-negotiable requirements
 
@@ -19,23 +19,30 @@ Preserve the current visual design and user flows wherever practical. Replace th
 
 ## Repository orientation
 
-The Expo application is in `mobile/`.
+The Expo application is in `mobile/`. Its package manifest currently declares Expo SDK 58 and Node.js >=22.13.0. Use the manifest as the version reference.
 
 Important current files:
 
-- `mobile/src/app/_layout.tsx` — root layout; currently mounts `TavernProvider`.
-- `mobile/src/app/(tabs)/_layout.tsx` — tab navigation and current demo-account redirect.
-- `mobile/src/features/tavern/store.tsx` — current local/demo state provider using AsyncStorage.
-- `mobile/src/features/tavern/model.ts` — current state model and reducer; imports seeded data.
-- `mobile/src/features/tavern/seed.ts` — hardcoded demo people and bounties. These must no longer supply application data.
-- `mobile/src/features/tavern/tabs.tsx` and `screens.tsx` — main UI screens that currently consume demo state.
-- `mobile/src/features/account/` — inspect the current account/authentication screens and replace simulated account switching with Supabase Auth.
-- `mobile/src/features/bounty/store.tsx` — contains another hardcoded bounty/person store. Determine whether it is still referenced. Do not leave two competing sources of truth.
-- `mobile/src/features/tavern/ui.tsx` — shared visual components; preserve styling while wiring real data.
+- `mobile/src/app/_layout.tsx` — root layout mounting `AuthProvider` and the Expo Router stack.
+- `mobile/src/app/index.tsx` — sign-in/sign-up UI and authenticated profile loading.
+- `mobile/src/features/auth/AuthProvider.tsx` — Supabase session restoration, auth events, sign-up, sign-in, and sign-out.
+- `mobile/src/lib/supabase.ts` — shared client, environment validation, and persistent auth configuration.
+- `mobile/src/components/AuthenticatedApp.tsx` — Chat, Board, and Profile navigation and persisted theme preference.
+- `mobile/src/components/` — active board, work, bounty chat, profile, account records, notifications, and shared UI.
+- `mobile/src/features/` — feature repositories for bounties/work, profiles, notifications, ratings, rewards, and the XP exchange.
+- `mobile/src/theme.ts` — shared dark/light palettes.
+- `mobile/src/data/fixtures.ts` and `previewRepository.ts` — legacy preview data outside the active screen import path; never use as a backend fallback.
+- `supabase/migrations/` — SQL files with owner-reported application and draft status notes; inspect each before assuming deployment.
 
-The active app currently uses the `tavern` feature provider. Trace imports and route usage before changing architecture. Consolidate duplicated data access rather than building a second parallel store.
+Trace the existing imports before changing architecture. There is no current tavern provider, demo-account selector, or `(tabs)` route directory. Tabs are rendered by `AuthenticatedApp`.
 
-## Step 1 — Inspect the actual Supabase backend before coding
+The source calls Supabase, but this does not prove live workflows work. Friend messaging is currently unavailable in the UI; public profile browsing/editing, service-tag selection, attachments, and password recovery are not implemented in the current screens. Preserve requirements for these capabilities without describing them as delivered.
+
+`mobile/AGENTS.md` contains supplemental mobile guidance. This root file remains authoritative for project-wide product and security requirements.
+
+## Step 1 — Inspect the actual Supabase backend before changing data access
+
+`docs/development/database_schema.md` is maintained separately as the database reference. Confirm its coverage and freshness against the deployed backend before relying on it. Distinguish local SQL, owner-reported application, and independently verified deployment.
 
 Use the connected Supabase project or the project's existing documented configuration to inspect:
 
@@ -118,22 +125,24 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_js00Fw7YT6lH0dC3lG2ddw_b866pqBe
 
 Treat the `sb_publishable_...` value as a client-side publishable key. It may be used by the mobile client, but it does not replace authentication or Row Level Security. Never put a Supabase service-role key or database password in the app. Keep `mobile/.env.local` out of source control; `.env.example` must contain variable names only, with no real values. Do not print the key in logs or expose it in application UI.
 
-## Step 2 — Add Supabase client configuration
+## Step 2 — Maintain Supabase client configuration
 
 1. Check the Expo SDK version and use a Supabase JS client compatible with the installed React Native/Expo environment.
 2. Install dependencies using the Expo-compatible package workflow where applicable.
-3. Create one shared Supabase client module, for example `mobile/src/lib/supabase.ts`.
+3. Reuse the shared client module at `mobile/src/lib/supabase.ts`; do not create a second client.
 4. Read configuration from:
    - `EXPO_PUBLIC_SUPABASE_URL`
    - `EXPO_PUBLIC_SUPABASE_ANON_KEY` (or the project's current Supabase publishable key, if that is the configured convention).
-5. Add a `.env.example` containing variable names only and ensure real `.env` files are ignored by Git.
+5. Keep `mobile/.env.example` limited to variable names and ensure real `.env` files remain ignored by Git.
 6. Validate configuration at startup. If it is absent, show a clear setup/configuration error; do not load demo data.
 7. Configure persistent Supabase Auth sessions for React Native using the supported storage integration and appropriate URL/session handling for the installed Expo SDK.
 8. Never log access tokens, refresh tokens, passwords, full authorization headers, or other secrets.
 
 Do not ask the user to paste secrets into source files or chat. Do not invent project URL or keys.
 
-## Step 3 — Replace demo authentication
+## Step 3 — Maintain real authentication
+
+`AuthProvider` already implements the core Supabase Auth calls and session restoration. Extend this flow rather than replacing it with another provider. Password recovery is not currently exposed by the UI.
 
 Use Supabase Auth for:
 
@@ -147,43 +156,36 @@ Use Supabase Auth for:
 
 Use `auth.users.id` as the identity for the corresponding `profiles.user_id`.
 
-Remove the demo account selector and all account-switching behavior. The signed-in user must always be the authenticated Supabase user. Do not allow a user to impersonate another account through UI state.
+Keep demo account selectors and simulated account-switching behavior out of the app. The signed-in user must always be the authenticated Supabase user. Do not allow a user to impersonate another account through UI state.
 
 After authentication, fetch the current user's profile from `profiles`. If profile creation is required, follow the actual existing database trigger/policy/design. Do not invent a client-side profile bootstrap that conflicts with existing triggers or constraints. If a profile is missing, display a recoverable setup state and report the issue clearly.
 
-## Step 4 — Build a real data-access layer
+## Step 4 — Extend the existing data-access layer
 
-Organize Supabase operations by feature rather than placing all queries inside screen components. A suggested structure is:
+Organize Supabase operations by feature rather than placing queries inside screen components. The current structure is:
 
 ```text
 mobile/src/
   lib/
     supabase.ts
-    auth.ts
-    errors.ts
   features/
     auth/
-      auth-provider.tsx
-      auth-repository.ts
-    profiles/
-      profile-repository.ts
+      AuthProvider.tsx
+    profile/
+      profileRepository.ts
     bounty/
-      bounty-repository.ts
-      claim-repository.ts
-      submission-repository.ts
-    messaging/
-      conversation-repository.ts
-      message-repository.ts
-      friendship-repository.ts
+      bountyRepository.ts
+      workRepository.ts
     notifications/
-      notification-repository.ts
+      notificationRepository.ts
     rewards/
-      reward-repository.ts
+      rewardRepository.ts
+      economyRepository.ts
     ratings/
-      rating-repository.ts
+      ratingRepository.ts
 ```
 
-Adapt this to the existing project structure rather than creating redundant modules.
+Claims, submissions, bounty messages, and completion review currently live in `workRepository.ts`. Future friend/conversation or attachment modules should follow the same feature boundaries after backend support is verified. Do not create redundant modules just to match a proposed layout.
 
 Requirements:
 
@@ -224,6 +226,8 @@ Implement the existing UI against the real schema. Before each operation, inspec
 ### Rewards and gold
 
 The product rule is **Gold is earned through bounties**.
+
+The current UI also supports exchanging earned XP for Gold through `get_xp_exchange_info()` and `exchange_xp_for_gold(p_xp_amount, p_idempotency_key)`. The repository SQL design keeps `profiles.total_points` as lifetime earned XP and calculates spendable XP from reward transactions minus a private exchange ledger. Fetch the rate from the server; do not hardcode it. Confirm deployment and idempotency protections before claiming the exchange works. This is a trusted conversion of earned XP, not permission for arbitrary client balance writes.
 
 - Treat `reward_transactions` and `gold_transactions` according to their actual schema and existing business logic.
 - Inspect existing database functions/triggers before implementing reward issuance.
@@ -290,9 +294,11 @@ Search the entire mobile app for:
 - demo account selectors or `switch` actions
 - demo labels and simulated notifications/messages
 - AsyncStorage persistence of application/domain state
-- duplicate hardcoded stores such as `features/bounty/store.tsx`
+- legacy `src/data/fixtures.ts` and `src/data/previewRepository.ts` imports
 
 Remove these from the live application data path. Keep AsyncStorage only if it is genuinely needed for non-authoritative preferences or Supabase's supported auth-session persistence. It must not be used as a fallback database.
+
+The former tavern/bounty demo stores are absent from the current tree. The active app uses AsyncStorage for native auth sessions and theme preference; preserve those legitimate uses.
 
 Do not delete design assets or UI components merely because they were used in the prototype. Replace sample content with honest empty states, skeletons, and error states.
 
@@ -366,7 +372,9 @@ Also manually verify:
 
 Do not claim that live Supabase integration is verified unless the app has actually been run with valid project configuration and the relevant workflows have been tested against the connected Supabase project.
 
-## Implementation order
+## Implementation order for remaining integration work
+
+Inspect the current implementation before applying this sequence. Client setup, core auth, and several repositories already exist; verify and extend them rather than rebuilding them. Scope work to the user's request. Documentation-only changes require documentation review, not live database mutations; honor explicit instructions not to write tests.
 
 Work in this order and keep each stage type-safe:
 

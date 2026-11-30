@@ -1,42 +1,69 @@
 # Mobile application
 
-The client is an Expo SDK 57 application using Expo Router.
+The client declares Expo SDK 58 and uses Expo Router, React Native, React 19,
+and TypeScript. Node.js 22.13.0 or newer and npm are required.
 
 ## Setup
 
-From this directory:
+From the `mobile/` directory, install dependencies:
 
 ```powershell
 npm.cmd install
-npm.cmd start
 ```
 
-Before starting Expo, create `mobile/.env.local` with the project's Supabase
-Project URL and publishable key:
+Before starting Expo, create `.env.local` in this directory (the repository path
+is `mobile/.env.local`) with the variable names from `.env.example`:
 
 ```dotenv
 EXPO_PUBLIC_SUPABASE_URL=
 EXPO_PUBLIC_SUPABASE_ANON_KEY=
 ```
 
-Get these values from the Supabase dashboard under **Project Settings → API**.
+Get the Project URL and publishable key from the Supabase project's API settings.
 Use the publishable key (or legacy anon key), never a service-role key. The
 local `.env.local` file is ignored by Git. Restart Expo after changing it.
+
+Then run `npm.cmd start`. When either variable is missing, the app displays a
+configuration error instead of creating the Supabase client or loading fixtures.
 
 ## Commands
 
 - `npm.cmd start` starts Expo.
 - `npm.cmd run start:clear` starts Expo with a clean Metro cache.
 - `npm.cmd run android`, `ios`, or `web` starts a platform target.
-- `npm.cmd run export:web` verifies the production web bundle.
+- `npm.cmd run export:web` builds the production web bundle; it does not verify
+  native builds or live database operations.
 - `npm.cmd run check:expo` checks SDK dependency compatibility.
 - `npm.cmd run doctor` runs the complete Expo project diagnostic.
 - `npm.cmd run typecheck` checks TypeScript.
 - `npm.cmd run lint` checks source quality.
 
-## Database status
+## Application and database status
 
-All authentication, persistence, queries, and remote mutations are intentionally
-disconnected while the application is cleaned up. `src/lib/supabase.ts` is a
-dormant client factory and `.env.example` documents the two public values needed
-to reconnect later. The running application does not import the client.
+- `src/app/_layout.tsx` mounts `AuthProvider`; `src/app/index.tsx` handles sign-in,
+  sign-up, session loading, and fetching the authenticated user's profile.
+- `src/lib/supabase.ts` creates the shared client when both environment values
+  are present. Auth sessions persist using AsyncStorage on native platforms and
+  the Supabase client's default browser storage on web. Theme preference is also
+  stored locally; domain records are requested from Supabase.
+- `src/components/AuthenticatedApp.tsx` renders Chat, Board, and Profile tabs.
+  Profile provides My Bounties, My Reviews, Stats & History, Notifications, and
+  Account Settings.
+- Feature repositories under `src/features/` query profiles, bounties, claims,
+  bounty messages, notifications, ratings, and reward history. Mutations call
+  RPCs for bounty creation, claims, work review, messages, ratings, notification
+  reads, and XP-to-gold exchange.
+- The exchange UI requests the server's rate and available XP. The SQL design
+  keeps lifetime XP separate from spendable XP; deployment must be confirmed.
+- Friend messaging is shown as unavailable. Public profile browsing/editing,
+  service-tag selection, attachments, and password recovery are not implemented
+  in the current screens. Do not infer their support from planning documents.
+- Legacy `src/data/fixtures.ts` and `previewRepository.ts` are outside the active
+  screen import path and must not supply fallback application records.
+
+The database reference at `../docs/development/database_schema.md` is maintained
+separately; confirm its coverage and freshness. Check the deployed schema, grants,
+RLS, functions, triggers, and storage before changing data access. SQL under
+`../supabase/migrations/` includes owner-reported application and unapplied drafts;
+file presence is not proof of deployment. Source wiring and successful static
+checks do not establish successful live workflows.
