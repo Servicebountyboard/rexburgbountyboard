@@ -1,11 +1,8 @@
 # Rexburg Bounty Board --- Agent Instructions
 
-These instructions apply to the entire repository. The Expo application
-lives in `mobile/`. The more specific `mobile/AGENTS.md` contains
-additional Expo SDK and React Native rules; follow both files. When
-instructions conflict, follow the more specific mobile instructions
-unless this file establishes a project-wide security or product
-requirement.
+This file supplements the root `AGENTS.md` for work in `mobile/`.
+Root product and security requirements take precedence over conflicting
+supplemental guidance.
 
 ## 1. Product goal
 
@@ -30,20 +27,29 @@ substantially different visual direction.
 
 -   `mobile/` is the Expo application.
 -   The app uses Expo Router, React Native, TypeScript, and React 19.
--   The package manifest currently declares Expo SDK `~57.0.32`.
--   Supabase JS is installed and a dormant client factory exists at
-    `mobile/src/lib/supabase.ts`.
--   The repository was intentionally disconnected from authentication
-    and persistence during its rebuild. Do not assume the dormant client
-    is already safe to initialize or that any screen is already
-    database-backed.
--   The repository initially contains a minimal placeholder route.
-    Inspect the current tree before editing; do not assume files or
-    components exist.
+-   The package manifest currently declares Expo SDK `~58.0.26` and
+    Node.js `>=22.13.0`; consult it for current dependency versions.
+-   `mobile/src/lib/supabase.ts` initializes the shared Supabase client
+    when both required environment variables are present. Missing
+    configuration leaves the client null and surfaces a setup error.
+-   `src/app/_layout.tsx` mounts `AuthProvider`. `src/app/index.tsx`
+    renders authentication and loads the signed-in user's profile.
+-   `src/components/AuthenticatedApp.tsx` renders Chat, Board, and
+    Profile tabs. Profile opens work, reviews, XP history, notifications,
+    and account settings. These are component views, not `(tabs)` routes.
+-   Feature repositories call Supabase for profiles, bounties, claims,
+    submissions, bounty messages, notifications, ratings, rewards, and
+    XP-to-gold exchange. Source calls do not prove deployment or live
+    workflow correctness.
+-   Friends-only direct messaging is unavailable in the UI. Public
+    profile browsing/editing, service-tag selection, attachments, and
+    password recovery are not implemented in the current screens.
+-   Legacy preview fixtures remain in `src/data/`, outside the active
+    screen import path. Do not connect them as runtime fallback data.
 -   Keep route files in `mobile/src/app/`. Put reusable components,
     hooks, services, repositories, types, and theme code outside the
     route directory.
--   Preserve the existing `mobile/AGENTS.md` guidance. Consult versioned
+-   Preserve the root `AGENTS.md` guidance. Consult versioned
     Expo documentation before changing Expo/React Native APIs or adding
     native dependencies.
 
@@ -179,85 +185,56 @@ actions.
 presentational components must not import the Supabase client or call
 `.from()`, `.rpc()`, or storage APIs.
 
-Use this flow:
+The current flow is:
 
-`Screen -> feature hook -> feature service/repository -> Supabase client -> PostgreSQL`
+`Screen -> feature repository (or AuthProvider for auth) -> Supabase client -> PostgreSQL`
 
-Each feature owns its data access. A screen should request a
-purpose-built view model from its feature hook, not load unrelated
-application data.
+Each feature owns its data access. Screens currently call repositories
+from component effects and handlers. Add feature hooks where they improve
+reuse or lifecycle handling; do not assume a separate hook/service layer
+already exists. Request only data needed for the screen.
 
-Suggested organization (adapt to the existing tree rather than blindly
-creating duplicates):
+Current organization (extend existing modules before adding new ones):
 
 ``` text
 mobile/src/
   app/
     _layout.tsx
-    (tabs)/
-      _layout.tsx
-      board.tsx
-      chat.tsx
-      profile.tsx
-    bounty/
-      [bountyId].tsx
-    conversation/
-      [conversationId].tsx
-    settings/
-      index.tsx
+    index.tsx
   components/
-    common/
-    bounty/
-    chat/
-    profile/
-    tags/
+    AuthenticatedApp.tsx
+    BoardScreen.tsx
+    ChatScreen.tsx
+    WorkScreen.tsx
+    ProfileScreen.tsx
+    ProfileRecordsScreen.tsx
+    NotificationScreen.tsx
+    ui.tsx
   features/
     auth/
-      auth.service.ts
-      auth.repository.ts
-      auth.types.ts
-      useAuth.ts
-    bounties/
-      bounty.repository.ts
-      bounty.service.ts
-      bounty.types.ts
-      useBounties.ts
-      useBountyDetails.ts
-    tags/
-      tag.repository.ts
-      tag.service.ts
-      tag.types.ts
-      useServiceTags.ts
+      AuthProvider.tsx
+    bounty/
+      bountyRepository.ts
+      workRepository.ts
     profile/
-      profile.repository.ts
-      profile.service.ts
-      profile.types.ts
-      useProfile.ts
-    friends/
-      friends.repository.ts
-      friends.service.ts
-      friends.types.ts
-      useFriends.ts
-    conversations/
-      conversation.repository.ts
-      conversation.service.ts
-      conversation.types.ts
-      useConversations.ts
-      useMessages.ts
+      profileRepository.ts
     notifications/
+      notificationRepository.ts
     rewards/
+      rewardRepository.ts
+      economyRepository.ts
+    ratings/
+      ratingRepository.ts
   lib/
     supabase.ts
-    database.types.ts
-  theme/
-    colors.ts
-    tokens.ts
-    ThemeProvider.tsx
-  utils/
+  theme.ts
 ```
 
-The exact file layout may differ if a clearer convention already exists.
-Do not reorganize the whole project just to match this example.
+Claims, submissions, work review, and bounty messages currently share
+`workRepository.ts`. No generated database types are currently checked
+in. Future friend/conversation and storage modules require verified
+backend support. Do not reorganize the whole project just to match a
+proposed architecture.
 
 ### 4.1 Query rules (mandatory)
 
@@ -288,7 +265,7 @@ Examples of the expected query shape:
 // Good: explicit fields, server-side filter, bounded page.
 supabase
   .from('bounties')
-  .select('bounty_id,title,description,reward_points,gold_reward,created_at')
+  .select('bounty_id,title,description,reward_points,created_at')
   .eq('bounty_status_id', postedStatusId)
   .order('created_at', { ascending: false })
   .range(from, to);
@@ -321,7 +298,7 @@ must request only the relevant rows and columns.
 
   My Bounties             `bounties`, `bounty_claims`,   Filter to the signed-in user
                           `bounty_claim_status`,         as poster or hunter; paginate.
-                          `bounty_submissions`           
+                          `bounty_submissions`
 
   Tags                    `service_tags`, `bounty_tags`, Load the small service-tag
                           `profile_service_tags`         catalog once as needed; query
@@ -334,7 +311,7 @@ must request only the relevant rows and columns.
   Profile rewards/history `reward_transactions`,         Filter by the current user or
                           `gold_transactions`,           selected bounty; paginate.
                           `bounty_status_history`,       Respect RLS.
-                          `bounty_revision_history`      
+                          `bounty_revision_history`
 
   Friends                 `friend_relationships`,        Query only relationships
                           `profiles`                     involving the current user;
@@ -350,7 +327,7 @@ must request only the relevant rows and columns.
   Conversation detail     `direct_messages`,             Query one conversation and a
                           `conversation_participants`,   page of messages; verify
                           `profiles`,                    participant access.
-                          `message_attachments`          
+                          `message_attachments`
 
   Bounty chat             `bounty_messages`, `bounties`, Only approved poster/hunter
                           `profiles`,                    participants; use
@@ -376,15 +353,27 @@ workflow needs them.
 
 ### 4.3 Database source of truth and schema drift
 
-The user supplied an original PostgreSQL schema containing 13 tables. A
-follow-up migration added nine tables: - `service_tags` -
+The originally supplied schema described 13 public tables. Additional
+supplied schema context identifies nine more public tables: - `service_tags` -
 `bounty_tags` - `profile_service_tags` - `friend_relationships` -
 `conversations` - `conversation_participants` - `direct_messages` -
 `gold_transactions` - `message_attachments`
 
-The follow-up migration also added `profiles.avatar_path` and
-`profiles.total_gold`. The later security design proposed
-`bounties.gold_reward` and additional RPCs/policies.
+Earlier design context also describes `profiles.avatar_path` and
+`profiles.total_gold`. The current profile query requires `total_gold`;
+it does not select `avatar_path`. A proposed `bounties.gold_reward`
+column is not used by the current bounty repository. Verify deployment
+before relying on any column or proposal.
+
+The repository contains three SQL files under `supabase/migrations/`:
+
+- `20261120000000_xp_gold_exchange.sql` records owner-reported manual
+  application on 2026-11-20, explicitly not independently verified.
+- `20261120000100_authenticated_read_grants.sql` is marked an unapplied draft.
+- `20261120000150_xp_exchange_info_rpc.sql` is marked an unapplied draft.
+
+These files are not a complete baseline for recreating the backend.
+Do not infer deployment from their filenames or from client RPC calls.
 
 **Do not assume every proposed migration or SQL change has been
 successfully applied.** Before wiring a feature to a new column, policy,
@@ -396,15 +385,15 @@ and report the exact missing requirement. Do not silently invent a
 substitute. 4. Do not create or alter tables, columns, policies,
 triggers, indexes, or RPCs without explicit user approval.
 
-The schema document in `docs/development/database_schema.md` may be
-stale relative to the supplied updated schema. Update
-documentation/types only after confirming the deployed schema.
+The schema document in `docs/development/database_schema.md` is maintained
+separately. Confirm its coverage and freshness against the deployed backend;
+update documentation/types only after confirming the deployed schema.
 
 ### 4.4 Existing RPCs and business logic
 
-The database already contains public RPC wrappers for important bounty
-workflows. Preserve and use them rather than writing direct table
-updates:
+The client calls these public RPCs for bounty and notification workflows.
+Confirm their deployed signatures, grants, and authorization before
+changing callers; do not replace them with direct table updates:
 
 -   `create_bounty(p_title, p_description, p_materials, p_estimated_minutes, p_address)`
 -   `request_claim(p_bounty_id)`
@@ -415,6 +404,8 @@ updates:
 -   `rate_hunter(p_bounty_id, p_rating, p_review)`
 -   `get_private_address(p_bounty_id)`
 -   `mark_notification_read(p_notification_id)`
+-   `get_xp_exchange_info()`
+-   `exchange_xp_for_gold(p_xp_amount, p_idempotency_key)`
 
 The new friend/conversation RPCs proposed in the security migration
 are: - `send_friend_request(p_friend_id)` -
@@ -435,17 +426,18 @@ because it appears in this instruction file.
     `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
 -   Never put a service-role key or other privileged secret in the
     mobile app.
--   Do not initialize Supabase until configuration and auth/session
-    behavior are deliberately implemented.
+-   Preserve the existing configuration validation, session restoration,
+    auth subscription cleanup, and persistent auth storage. Initialize
+    only the shared client, and only when configuration is present.
 -   Use the Supabase client with the authenticated user's session so RLS
     applies.
 -   Do not duplicate auth state in multiple unrelated stores.
 -   Do not build fake sign-in, sign-out, user identity, or persisted
     data and present it as real functionality.
--   If backend configuration is unavailable, use clearly identified
-    development fixtures behind a small repository interface. Keep
-    fixtures separate from production services and never mix fixture
-    data with live results.
+-   If configuration is missing or a query fails, display a clear setup,
+    authentication, or recoverable error state. Never substitute fixtures
+    or local domain records. Keep the legacy preview repository outside
+    the runtime data path.
 
 ### 4.6 Storage and attachments
 
@@ -460,15 +452,23 @@ through permanent public URLs.
 
 ## 5. XP, gold, and Hunter level
 
--   `profiles.total_points` is the XP/points total.
+-   `profiles.total_points` represents lifetime earned XP in the exchange
+    SQL design. Spendable XP is calculated from earned reward transactions
+    minus the private exchange ledger; read it through the trusted RPC.
 -   `profiles.total_gold` is the gold balance after the relevant
     migration is confirmed.
 -   `reward_transactions` is the XP reward ledger.
 -   `gold_transactions` is the gold ledger.
 -   The supplied original schema has `bounties.reward_points`; the
     proposed follow-up adds `bounties.gold_reward`.
--   Gold should be awarded only by the trusted database completion
-    workflow, not by a client-side balance update.
+-   Gold is earned through bounties. The current UI also calls the trusted
+    XP-to-gold exchange to convert earned XP. Do not restrict guidance to
+    completion-only issuance or permit arbitrary client balance writes.
+-   `economyRepository.ts` requests the server's exchange rate and
+    available XP, then calls `exchange_xp_for_gold` with an idempotency key.
+    The SQL design preserves lifetime XP and prevents duplicate spending.
+    Confirm the deployed implementation before claiming those protections
+    are active; never hardcode the conversion rate in application logic.
 -   Never update `profiles.total_gold` directly from the frontend.
 -   Hunter level is intended to be derived from XP, but the exact level
     thresholds have not been specified. Do not invent thresholds. Until
@@ -479,18 +479,18 @@ through permanent public URLs.
 
 Work incrementally and preserve a runnable app.
 
-1.  Inspect the current source tree, routes, package scripts, and
-    existing `mobile/AGENTS.md`.
+1.  Inspect the current source tree, routes, package scripts, root
+    `AGENTS.md`, and this supplemental file.
 2.  Identify the current app entry route and navigation structure before
     replacing anything.
-3.  Establish theme tokens and the shared app shell first.
-4.  Implement the three primary tabs (Chat, Board, Profile) and their
-    navigation.
-5.  Build reusable visual components against the supplied references.
-6.  Add each feature's hook/service/repository boundary before
-    connecting its screen to live data.
-7.  Connect one feature at a time, starting with the Board, then Bounty
-    Details, Profile, Friends/Chat, and supporting features.
+3.  Preserve the existing theme palettes and shared app shell.
+4.  Preserve the three primary tabs (Chat, Board, Profile) and their
+    navigation unless the requested change requires otherwise.
+5.  Reuse the existing visual components and supplied references.
+6.  Extend each feature's repository boundary, adding hooks or services
+    when needed rather than creating a competing data layer.
+7.  Verify backend support before extending a feature. Existing repository
+    calls do not establish that the live workflow succeeds.
 8.  Verify loading, empty, error, and success states for every connected
     feature.
 9.  Do not change unrelated screens or remove existing functionality
@@ -504,6 +504,11 @@ involved. - What is intentionally out of scope. - How the change will be
 tested.
 
 ## 7. Quality and completion requirements
+
+Match validation to the requested scope and honor explicit user limits,
+including instructions not to write tests. Documentation-only changes
+need review against source/configuration and a diff check; they do not
+require app execution or database operations. For application changes:
 
 Before declaring a task complete: - Run `npm run typecheck` from
 `mobile/`. - Run `npm run lint` from `mobile/`. - Run relevant Expo
@@ -532,9 +537,9 @@ could not be run and why; never claim an unrun test passed.
 -   Do not replace a working feature with a placeholder during unrelated
     UI work.
 
-## 9. Definition of done for the UI rebuild
+## 9. UI and integration completion criteria
 
-The UI rebuild is ready for the next integration stage when: - The app
+These are completion criteria, not a claim that every feature is delivered: - The app
 has a coherent, polished implementation of the supplied dark and light
 visual designs. - Dark is the default and the theme can be changed in
 Settings. - The three-tab navigation (Chat, Board, Profile) works. -
