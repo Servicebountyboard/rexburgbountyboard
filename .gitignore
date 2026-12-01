@@ -26,4 +26,4 @@ web-build/
 # Generated native projects
 ios/
 android/
-docs/development/DATABASE_SECURITY.md
+docs/
