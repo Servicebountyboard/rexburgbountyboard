@@ -11,10 +11,11 @@ import type { AppColors, ThemeMode } from "../theme";
 type ProfileSection = "My Bounties" | "My Reviews" | "Stats & History" | "Notifications" | "Account Settings";
 
 export function ProfileScreen({
-  colors, userId, mode, profile, loading, error, onRetry, onThemeChange, onSignOut,
+  colors, userId, openAccountSettings, mode, profile, loading, error, onRetry, onThemeChange, onSignOut,
 }: {
   colors: AppColors;
   userId: string;
+  openAccountSettings: boolean;
   mode: ThemeMode;
   profile: OwnProfile | null;
   loading: boolean;
@@ -23,7 +24,7 @@ export function ProfileScreen({
   onThemeChange: (mode: ThemeMode) => void;
   onSignOut: () => void;
 }) {
-  const [section, setSection] = useState<ProfileSection | null>(null);
+  const [section, setSection] = useState<ProfileSection | null>(() => openAccountSettings ? "Account Settings" : null);
   const [exchangeAmount, setExchangeAmount] = useState("100");
   const [exchangeBusy, setExchangeBusy] = useState(false);
   const [exchangeError, setExchangeError] = useState<string | null>(null);
@@ -31,7 +32,7 @@ export function ProfileScreen({
   const [exchangeState, setExchangeState] = useState<{ userId: string; info: XpExchangeInfo; error: string | null } | null>(null);
   const [exchangeRefresh, setExchangeRefresh] = useState(0);
   const exchangeAttempt = useRef<{ amount: number; key: string } | null>(null);
-  const sections: ProfileSection[] = ["My Bounties", "My Reviews", "Stats & History", "Notifications", "Account Settings"];
+  const sections: ProfileSection[] = ["My Bounties", "My Reviews", "Stats & History", "Notifications"];
   const profileUserId = profile?.userId;
 
   useEffect(() => {
@@ -92,7 +93,7 @@ export function ProfileScreen({
   };
 
   return <View style={[styles.root, { backgroundColor: colors.background }]}>
-    <AppHeader colors={colors} title={section ?? "Your Profile"} subtitle="Your Supabase account" onBack={section ? () => setSection(null) : undefined} onProfile={() => setSection("Account Settings")} />
+    <AppHeader colors={colors} title={section ?? "Your Profile"} subtitle="All things you!" onBack={section ? () => setSection(null) : undefined} onProfile={() => setSection("Account Settings")} />
     {section === null ? <ScrollView contentContainerStyle={styles.content}>
       <Surface colors={colors} style={styles.summary}>
         <View style={styles.profileTop}>
@@ -101,7 +102,6 @@ export function ProfileScreen({
             {loading ? <ActivityIndicator color={colors.accent} /> : <Text style={[styles.profileName, { color: colors.text }]}>{profile?.username ?? (error ? "Profile unavailable" : "Profile not found")}</Text>}
             <Text style={{ color: colors.muted, marginTop: 4 }}>Community member</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Open account settings" onPress={() => setSection("Account Settings")} style={[styles.settingsButton, { backgroundColor: colors.surfaceAlt }]}><Text style={{ color: colors.accent, fontSize: 20 }}>⚙</Text></Pressable>
         </View>
         {error ? <View style={{ gap: 10, marginTop: 12 }}><Text accessibilityRole="alert" style={{ color: "#E07B70", lineHeight: 20 }}>{error}</Text><AppButton colors={colors} label="Retry profile" secondary onPress={onRetry} /></View> : null}
         {!loading && !error && !profile ? <Text style={{ color: colors.muted, marginTop: 12, lineHeight: 20 }}>A profile row has not been created for this account. The app will not create one without a verified backend workflow.</Text> : null}
@@ -137,8 +137,8 @@ export function ProfileScreen({
 
       <Surface colors={colors} style={{ paddingVertical: 0 }}>
         {sections.map((title) => <Pressable key={title} accessibilityRole="button" onPress={() => setSection(title)} style={({ pressed }) => [styles.action, { borderBottomColor: colors.line, opacity: pressed ? 0.72 : 1 }]}>
-          <View style={[styles.actionIcon, { backgroundColor: colors.accentSoft }]}><Text style={{ color: colors.accentStrong, fontSize: 18 }}>{title === "Account Settings" ? "⚙" : "›"}</Text></View>
-          <View style={{ flex: 1 }}><Text style={{ color: colors.text, fontWeight: "700" }}>{title}</Text><Text style={{ color: colors.muted, fontSize: 12, marginTop: 3 }}>{title === "Account Settings" ? "Appearance and account" : title === "Notifications" ? "Updates from your bounty activity" : "Your records and activity"}</Text></View>
+          <View style={[styles.actionIcon, { backgroundColor: colors.accentSoft }]}><Text style={{ color: colors.accentStrong, fontSize: 18 }}>›</Text></View>
+          <View style={{ flex: 1 }}><Text style={{ color: colors.text, fontWeight: "700" }}>{title}</Text><Text style={{ color: colors.muted, fontSize: 12, marginTop: 3 }}>{title === "Notifications" ? "Updates from your bounty activity" : "Your records and activity"}</Text></View>
           <Text style={{ color: colors.muted, fontSize: 22 }}>›</Text>
         </Pressable>)}
       </Surface>
@@ -160,7 +160,7 @@ export function ProfileScreen({
 const styles = StyleSheet.create({
   root: { flex: 1 }, content: { paddingHorizontal: 16, paddingBottom: 20, gap: 12 }, summary: { padding: 16 },
   profileTop: { flexDirection: "row", alignItems: "center", gap: 12 }, avatar: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center" },
-  profileName: { fontSize: 17, fontWeight: "800" }, settingsButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 12 },
+  profileName: { fontSize: 17, fontWeight: "800" },
   progressLabel: { flexDirection: "row", justifyContent: "space-between", marginTop: 18, marginBottom: 7 }, progressTrack: { height: 8, borderRadius: 5, overflow: "hidden" }, progressFill: { height: "100%", borderRadius: 5 },
   ratingLabel: { textAlign: "center", fontWeight: "700", marginTop: 17 }, statsRow: { flexDirection: "row", gap: 8, marginTop: 14 }, stat: { flex: 1, minHeight: 64, borderRadius: 12, padding: 10, alignItems: "center", justifyContent: "center", gap: 4 }, statValue: { fontSize: 17, fontWeight: "800", marginTop: 2 },
   action: { minHeight: 70, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, paddingHorizontal: 12 }, actionIcon: { width: 42, height: 42, borderRadius: 11, alignItems: "center", justifyContent: "center" },

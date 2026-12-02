@@ -15,7 +15,7 @@ export function AppHeader({ colors, subtitle, onProfile, title = "Bounty Board",
       <Text numberOfLines={1} style={[styles.title, { color: colors.text }]}>{title}</Text>
       <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text>
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel="Open profile" onPress={onProfile} style={[styles.avatarButton, { backgroundColor: colors.surfaceAlt }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Open account settings" onPress={onProfile} style={[styles.avatarButton, { backgroundColor: colors.surfaceAlt }]}>
       <Text style={{ fontSize: 21 }}>👤</Text><View style={[styles.onlineDot, { backgroundColor: colors.accent }]} />
     </Pressable>
   </View>;

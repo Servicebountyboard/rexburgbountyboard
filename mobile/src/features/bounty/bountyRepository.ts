@@ -18,12 +18,14 @@ function firstRelated<T>(value: T | T[] | null): T | undefined {
   return Array.isArray(value) ? value[0] : value ?? undefined;
 }
 
-export async function listBoardBounties({ search, offset }: { search: string; offset: number }) {
+export async function listBoardBounties({ search, offset, userId }: { search: string; offset: number; userId: string }) {
   if (!supabase) throw new Error("Supabase is not configured.");
+  if (!userId) throw new Error("You must be signed in to load bounties.");
 
   let request = supabase
     .from("bounties")
     .select("bounty_id,title,description,materials,estimated_minutes,reward_points,created_at,status:bounty_status!bounties_bounty_status_id_fkey(status_name),poster:profiles!bounties_poster_id_fkey(username)")
+    .neq("poster_id", userId)
     .eq("status.status_name", "POSTED")
     .order("created_at", { ascending: false })
     .order("bounty_id", { ascending: false })

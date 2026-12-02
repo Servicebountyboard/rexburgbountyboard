@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { AppButton, AppHeader, Reward, Surface } from "./ui";
 import { BOUNTIES_PER_PAGE, createBounty, listBoardBounties, requestBountyClaim, type BoardBounty } from "../features/bounty/bountyRepository";
 import type { AppColors } from "../theme";
 
-type BoardResult = { query: string; offset: number; items: BoardBounty[]; loading: boolean; error: string | null; hasMore: boolean };
+type BoardResult = { userId: string; query: string; offset: number; items: BoardBounty[]; loading: boolean; error: string | null; hasMore: boolean };
 
-export function BoardScreen({ colors, onProfile }: { colors: AppColors; onProfile: () => void }) {
+export function BoardScreen({ colors, onProfile, userId }: { colors: AppColors; onProfile: () => void; userId: string }) {
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -21,33 +21,37 @@ export function BoardScreen({ colors, onProfile }: { colors: AppColors; onProfil
   const [createError, setCreateError] = useState<string | null>(null);
   const [claimBusy, setClaimBusy] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
-  const [result, setResult] = useState<BoardResult>({ query: "", offset: 0, items: [], loading: true, error: null, hasMore: true });
-  const resultIsCurrent = result.query === search && (offset === 0 || result.offset === offset);
+  const titleInputRef = useRef<TextInput>(null);
+  const descriptionInputRef = useRef<TextInput>(null);
+  const [result, setResult] = useState<BoardResult>({ userId: "", query: "", offset: 0, items: [], loading: true, error: null, hasMore: true });
+  const resultIsCurrent = result.userId === userId && result.query === search && (offset === 0 || result.offset === offset);
 
   useEffect(() => {
     let active = true;
     const timer = setTimeout(() => {
       setResult((current) => ({
+        userId,
         query: search,
         offset,
-        items: search === current.query && offset > 0 ? current.items : [],
+        items: current.userId === userId && search === current.query && offset > 0 ? current.items : [],
         loading: true,
         error: null,
         hasMore: true,
       }));
-      listBoardBounties({ search, offset }).then((page) => {
+      listBoardBounties({ search, offset, userId }).then((page) => {
         if (!active) return;
         setResult((current) => {
-          const append = offset > 0 && current.query === search;
+          const append = offset > 0 && current.userId === userId && current.query === search;
           const items = append ? [...current.items, ...page] : page;
-          return { query: search, offset, items, loading: false, error: null, hasMore: page.length === BOUNTIES_PER_PAGE };
+          return { userId, query: search, offset, items, loading: false, error: null, hasMore: page.length === BOUNTIES_PER_PAGE };
         });
       }).catch((queryError: unknown) => {
         if (!active) return;
         setResult((current) => ({
+          userId,
           query: search,
           offset,
-          items: offset > 0 && current.query === search ? current.items : [],
+          items: current.userId === userId && offset > 0 && current.query === search ? current.items : [],
           loading: false,
           error: queryError instanceof Error ? queryError.message : "Could not load bounties.",
           hasMore: false,
@@ -56,7 +60,7 @@ export function BoardScreen({ colors, onProfile }: { colors: AppColors; onProfil
     }, search ? 250 : 0);
 
     return () => { active = false; clearTimeout(timer); };
-  }, [search, offset, refreshKey]);
+  }, [search, offset, refreshKey, userId]);
 
   const visible = resultIsCurrent ? result : null;
   const items = visible?.items ?? [];
@@ -64,6 +68,7 @@ export function BoardScreen({ colors, onProfile }: { colors: AppColors; onProfil
   const error = visible?.error ?? null;
 
   const submitCreate = async () => {
+    if (createBusy) return;
     setCreateError(null);
     const minutes = Number(estimatedMinutes);
     if (title.trim().length < 5 || title.trim().length > 100) {
@@ -173,11 +178,11 @@ export function BoardScreen({ colors, onProfile }: { colors: AppColors; onProfil
         <View style={[styles.handle, { backgroundColor: colors.line }]} />
         <View style={styles.sheetHeading}><Text style={[styles.title, { color: colors.text, flex: 1 }]}>Post a bounty</Text><Pressable accessibilityRole="button" accessibilityLabel="Close bounty form" onPress={() => setShowCreate(false)} style={[styles.close, { backgroundColor: colors.surfaceAlt }]}><Text style={{ color: colors.text, fontSize: 20 }}>×</Text></Pressable></View>
         <Text style={{ color: colors.muted, lineHeight: 20 }}>The database assigns the authenticated account as poster and applies the project&apos;s XP reward rule.</Text>
-        <TextInput accessibilityLabel="Bounty title" maxLength={100} value={title} onChangeText={setTitle} placeholder="Title" placeholderTextColor={colors.muted} style={[styles.formInput, { color: colors.text, borderColor: colors.line, backgroundColor: colors.surface }]} />
-        <TextInput accessibilityLabel="Bounty description" maxLength={2000} multiline value={description} onChangeText={setDescription} placeholder="Describe the help you need" placeholderTextColor={colors.muted} style={[styles.formInput, styles.multiline, { color: colors.text, borderColor: colors.line, backgroundColor: colors.surface }]} />
-        <TextInput accessibilityLabel="Materials" maxLength={1000} value={materials} onChangeText={setMaterials} placeholder="Materials or requirements (optional)" placeholderTextColor={colors.muted} style={[styles.formInput, { color: colors.text, borderColor: colors.line, backgroundColor: colors.surface }]} />
+        <TextInput ref={titleInputRef} accessibilityLabel="Bounty title" maxLength={100} returnKeyType="next" onSubmitEditing={() => descriptionInputRef.current?.focus()} value={title} onChangeText={setTitle} placeholder="Title" placeholderTextColor={colors.muted} style={[styles.formInput, { color: colors.text, borderColor: colors.line, backgroundColor: colors.surface }]} />
+        <TextInput ref={descriptionInputRef} accessibilityLabel="Bounty description" maxLength={2000} multiline submitBehavior="newline" value={description} onChangeText={setDescription} placeholder="Describe the help you need" placeholderTextColor={colors.muted} style={[styles.formInput, styles.multiline, { color: colors.text, borderColor: colors.line, backgroundColor: colors.surface }]} />
+        <TextInput accessibilityLabel="Materials" maxLength={1000} multiline submitBehavior="newline" value={materials} onChangeText={setMaterials} placeholder="Materials or requirements (optional)" placeholderTextColor={colors.muted} style={[styles.formInput, styles.multiline, { color: colors.text, borderColor: colors.line, backgroundColor: colors.surface }]} />
         <TextInput accessibilityLabel="Estimated minutes" keyboardType="number-pad" value={estimatedMinutes} onChangeText={setEstimatedMinutes} placeholder="Estimated minutes" placeholderTextColor={colors.muted} style={[styles.formInput, { color: colors.text, borderColor: colors.line, backgroundColor: colors.surface }]} />
-        <TextInput accessibilityLabel="Private address" maxLength={300} value={address} onChangeText={setAddress} placeholder="Meeting address (private until authorized)" placeholderTextColor={colors.muted} style={[styles.formInput, { color: colors.text, borderColor: colors.line, backgroundColor: colors.surface }]} />
+        <TextInput accessibilityLabel="Private address" maxLength={300} returnKeyType="done" onSubmitEditing={() => { void submitCreate(); }} value={address} onChangeText={setAddress} placeholder="Meeting address (private until authorized)" placeholderTextColor={colors.muted} style={[styles.formInput, { color: colors.text, borderColor: colors.line, backgroundColor: colors.surface }]} />
         {createError ? <Text accessibilityRole="alert" style={{ color: "#E07B70", lineHeight: 20 }}>{createError}</Text> : null}
         <AppButton colors={colors} label={createBusy ? "Posting…" : "Post bounty"} disabled={createBusy} onPress={() => { void submitCreate(); }} />
       </ScrollView></View>

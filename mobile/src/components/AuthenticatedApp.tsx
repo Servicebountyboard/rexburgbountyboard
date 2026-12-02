@@ -23,6 +23,7 @@ export function AuthenticatedApp({
   const { session, signOut } = useAuth();
   const [mode, setMode] = useState<ThemeMode>("dark");
   const [activeTab, setActiveTab] = useState<Tab>("Board");
+  const [openAccountSettings, setOpenAccountSettings] = useState(false);
   const colors = palettes[mode];
 
   useEffect(() => {
@@ -36,13 +37,21 @@ export function AuthenticatedApp({
     AsyncStorage.setItem(THEME_KEY, next).catch(() => undefined);
   };
 
-  const showProfile = () => setActiveTab("Profile");
+  const openAccountSettingsFromHeader = () => {
+    setOpenAccountSettings(true);
+    setActiveTab("Profile");
+  };
+  const changeTab = (tab: Tab) => {
+    if (tab === "Profile") setOpenAccountSettings(false);
+    setActiveTab(tab);
+  };
 
   return <View style={[styles.root, { backgroundColor: colors.background }]}>
     <View style={styles.content}>
-      {activeTab === "Board" ? <BoardScreen colors={colors} onProfile={showProfile} /> : activeTab === "Chat" ? <ChatScreen colors={colors} onProfile={showProfile} userId={session?.user.id ?? ""} /> : <ProfileScreen
+      {activeTab === "Board" ? <BoardScreen colors={colors} onProfile={openAccountSettingsFromHeader} userId={session?.user.id ?? ""} /> : activeTab === "Chat" ? <ChatScreen colors={colors} onProfile={openAccountSettingsFromHeader} userId={session?.user.id ?? ""} /> : <ProfileScreen
         colors={colors}
         userId={session?.user.id ?? ""}
+        openAccountSettings={openAccountSettings}
         mode={mode}
         profile={profile}
         loading={profileLoading}
@@ -52,7 +61,7 @@ export function AuthenticatedApp({
         onSignOut={() => { signOut().catch((error: unknown) => Alert.alert("Couldn't sign out", error instanceof Error ? error.message : "Please try again.")); }}
       />}
     </View>
-    <TabBar colors={colors} active={activeTab} onChange={setActiveTab} />
+    <TabBar colors={colors} active={activeTab} onChange={changeTab} />
   </View>;
 }
 

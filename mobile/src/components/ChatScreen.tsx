@@ -5,10 +5,7 @@ import { listWorkClaims, type WorkClaim } from "../features/bounty/workRepositor
 import { BountyChatModal } from "./WorkScreen";
 import type { AppColors } from "../theme";
 
-type ChatFilter = "Friends" | "Bounties";
-
 export function ChatScreen({ colors, onProfile, userId }: { colors: AppColors; onProfile: () => void; userId: string }) {
-  const [filter, setFilter] = useState<ChatFilter>("Bounties");
   const [claimsState, setClaimsState] = useState<{ userId: string; claims: WorkClaim[]; error: string | null } | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [activeChat, setActiveChat] = useState<{ id: number; title: string } | null>(null);
@@ -26,18 +23,9 @@ export function ChatScreen({ colors, onProfile, userId }: { colors: AppColors; o
   const current = claimsState?.userId === userId ? claimsState : null;
 
   return <View style={[styles.root, { backgroundColor: colors.background }]}>
-    <AppHeader colors={colors} title="Chat" subtitle="Friends and bounty conversations" onProfile={onProfile} />
-    <View style={[styles.segment, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-      {(["Friends", "Bounties"] as const).map((item) => <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: filter === item }} onPress={() => setFilter(item)} style={[styles.segmentTab, { borderColor: filter === item ? colors.accent : "transparent", backgroundColor: filter === item ? colors.accentSoft : "transparent" }]}>
-        <Text style={{ color: colors.text, fontWeight: "600" }}>{item === "Friends" ? "♧" : "✦"}  {item}</Text>
-      </Pressable>)}
-    </View>
+    <AppHeader colors={colors} title="Chat" subtitle="Bounty Conversations" onProfile={onProfile} />
 
-    {filter === "Friends" ? <View style={styles.emptyWrap}><Surface colors={colors} style={styles.empty}>
-      <Text style={{ fontSize: 32, color: colors.accent }}>✉</Text>
-      <Text style={{ color: colors.text, fontSize: 18, fontWeight: "800", textAlign: "center" }}>Friend messaging isn’t available yet</Text>
-      <Text style={{ color: colors.muted, lineHeight: 21, textAlign: "center" }}>The deployed database has no friend or direct-conversation policies and no trusted RPCs for friend requests, conversation creation, or direct messages.</Text>
-    </Surface></View> : !current ? <View style={styles.loading}><ActivityIndicator color={colors.accent} /><Text style={{ color: colors.muted, marginTop: 10 }}>Loading accepted bounty conversations…</Text></View> : current.error ? <Surface colors={colors} style={styles.empty}>
+    {!current ? <View style={styles.loading}><ActivityIndicator color={colors.accent} /><Text style={{ color: colors.muted, marginTop: 10 }}>Loading accepted bounty conversations…</Text></View> : current.error ? <Surface colors={colors} style={styles.empty}>
       <Text style={{ color: colors.text, fontSize: 18, fontWeight: "800" }}>Conversations could not be loaded</Text>
       <Text accessibilityRole="alert" style={{ color: colors.muted, lineHeight: 20 }}>{current.error}</Text>
       <AppButton colors={colors} label="Retry" secondary onPress={() => setRefresh((value) => value + 1)} />
@@ -62,8 +50,11 @@ export function ChatScreen({ colors, onProfile, userId }: { colors: AppColors; o
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 }, segment: { flexDirection: "row", marginHorizontal: 16, marginBottom: 12, borderWidth: 1, borderRadius: 13, padding: 3 },
-  segmentTab: { flex: 1, minHeight: 44, borderRadius: 10, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  list: { paddingHorizontal: 16, paddingBottom: 18, gap: 8 }, row: { minHeight: 76, padding: 12, flexDirection: "row", alignItems: "center", gap: 12 }, initials: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" }, name: { fontSize: 15, fontWeight: "800" },
-  loading: { flex: 1, alignItems: "center", justifyContent: "center" }, emptyWrap: { flex: 1, justifyContent: "center", padding: 16 }, empty: { alignItems: "center", gap: 12, padding: 24, marginHorizontal: 16 },
+  root: { flex: 1 },
+  list: { paddingHorizontal: 16, paddingBottom: 18, gap: 8 },
+  row: { minHeight: 76, padding: 12, flexDirection: "row", alignItems: "center", gap: 12 },
+  initials: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" },
+  name: { fontSize: 15, fontWeight: "800" },
+  loading: { flex: 1, alignItems: "center", justifyContent: "center" },
+  empty: { alignItems: "center", gap: 12, padding: 24, marginHorizontal: 16 },
 });

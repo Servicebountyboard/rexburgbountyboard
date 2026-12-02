@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BrandMark, Surface } from "../components/ui";
@@ -15,6 +15,7 @@ export default function HomeScreen() {
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const passwordRef = useRef<TextInput>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -84,9 +85,9 @@ export default function HomeScreen() {
             <TextInput accessibilityLabel="Username" autoCapitalize="none" autoComplete="username" value={username} onChangeText={setUsername} placeholder="Choose a username" placeholderTextColor={colors.muted} style={[styles.input, { color: colors.text, borderColor: colors.line, backgroundColor: colors.surfaceAlt }]} />
           </> : null}
           <Text style={[styles.label, { color: colors.text }]}>Email</Text>
-          <TextInput accessibilityLabel="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail} placeholder="you@example.com" placeholderTextColor={colors.muted} style={[styles.input, { color: colors.text, borderColor: colors.line, backgroundColor: colors.surfaceAlt }]} />
+          <TextInput accessibilityLabel="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" returnKeyType="next" value={email} onChangeText={setEmail} onSubmitEditing={() => passwordRef.current?.focus()} placeholder="you@example.com" placeholderTextColor={colors.muted} style={[styles.input, { color: colors.text, borderColor: colors.line, backgroundColor: colors.surfaceAlt }]} />
           <Text style={[styles.label, { color: colors.text }]}>Password</Text>
-          <TextInput accessibilityLabel="Password" autoComplete={creatingAccount ? "new-password" : "current-password"} secureTextEntry value={password} onChangeText={setPassword} placeholder="Enter your password" placeholderTextColor={colors.muted} style={[styles.input, { color: colors.text, borderColor: colors.line, backgroundColor: colors.surfaceAlt }]} />
+          <TextInput ref={passwordRef} accessibilityLabel="Password" autoComplete={creatingAccount ? "new-password" : "current-password"} secureTextEntry returnKeyType={creatingAccount ? "done" : "go"} value={password} onChangeText={setPassword} onSubmitEditing={() => { if (!busy) void submit(); }} placeholder="Enter your password" placeholderTextColor={colors.muted} style={[styles.input, { color: colors.text, borderColor: colors.line, backgroundColor: colors.surfaceAlt }]} />
           {localError ? <Text accessibilityRole="alert" style={styles.error}>{localError}</Text> : null}
           {notice ? <Text accessibilityLiveRegion="polite" style={{ color: colors.accentStrong, lineHeight: 20 }}>{notice}</Text> : null}
           <Pressable accessibilityRole="button" disabled={busy} onPress={submit} style={[styles.submit, { backgroundColor: colors.accentSoft, borderColor: colors.accent, opacity: busy ? 0.65 : 1 }]}>
