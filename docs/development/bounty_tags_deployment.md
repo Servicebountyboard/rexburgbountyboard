@@ -4,8 +4,8 @@ Deploy [the migration](../../supabase/migrations/20261203091140_create_bounty_wi
 before releasing the matching mobile bundle. The migration adds a single
 transactional create RPC and keeps the original `create_bounty` signature
 available for existing clients. It uses the existing tag catalog and bounty/tag
-relationships. The hosted project has both RPCs installed from the manual SQL
-Editor execution. The hosted migration ledger still needs the version recorded.
+relationships. The hosted project has both RPCs installed, and
+`20261203091140` is recorded in the local and production migration histories.
 
 ## Database review
 
@@ -30,13 +30,10 @@ Read-only inspection of the hosted project on December 3, 2026 confirmed:
   email, sets the posted status and reward, and writes status history.
   The existing claim helper locks the bounty, checks its stored poster and
   posted status, and rejects self-claims before inserting a claim.
-- The two hosted-only migration sources, `20261201224453_harden_security_advisor_findings`
+- The two hosted migration sources, `20261201224453_harden_security_advisor_findings`
   and `20261202022853_optimize_passive_advisor_indexes`, were restored from
-  their recorded statement text. The three legacy `20261120…` repository
-  migrations have no matching hosted ledger rows. The core XP exchange objects
-  and the authenticated read grants exist. The draft `get_xp_exchange_info()`
-  RPC is absent. Review the legacy scripts separately before a bulk push.
-  Version `20261203091140` is missing from the ledger. Both deployed RPC bodies,
+  their recorded statement text. Read-only MCP independently confirmed the
+  new `20261203091140` production ledger row. Both deployed RPC bodies,
   execution grants, security modes, and fixed search paths matched the
   repository on the post-deployment check.
 
@@ -46,10 +43,21 @@ readable rows. The tag migration and queries do not select those fields.
 Review the broader privacy issue separately with an inventory of existing
 consumers before changing their grants.
 
+### Legacy migration comparison
+
+The three legacy versions have no production ledger entries. Their effects
+were checked separately and their history was left unchanged.
+
+| Version | Hosted result |
+| --- | --- |
+| `20261120000000` | The private settings table, exchange ledger, 100 XP rate, identity sequence, positive-value constraints, per-user idempotency constraint, and Gold triggers are present. RLS is enabled and client roles lack direct table and sequence privileges. Both private calculation and exchange bodies match the source. The December hardening migration changed the public RPCs to invokers that delegate to private helpers. Replaying the legacy SQL would replace the hardened wrappers. |
+| `20261120000100` | All seven named tables already have effective authenticated SELECT, no anonymous SELECT, and active read policies. The intended access is present. |
+| `20261120000150` | `public.get_xp_exchange_info()` is absent. The current mobile exchange screen requests it to load the rate, available XP, and Gold balance, so this screen cannot load those values through its current repository. The draft uses a public definer. Any follow-up should preserve the deployed public invoker and private helper pattern. |
+
 ### SQL Editor deployment
 
-For the current hosted project, steps 1 and 2 are complete. Step 3 requires
-an operator with migration-ledger write access.
+All three steps are complete for the current hosted project. These instructions
+are for a future target that has yet to receive the migration.
 
 1. In the project’s SQL Editor, run the full
    [20261203091140 migration](../../supabase/migrations/20261203091140_create_bounty_with_tags.sql)
