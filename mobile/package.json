@@ -40,6 +40,7 @@
     "check:expo": "expo install --check",
     "doctor": "npx expo-doctor@latest",
     "lint": "eslint . --no-cache",
+    "test": "node --test",
     "typecheck": "tsc --noEmit"
   },
   "private": true

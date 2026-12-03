@@ -1,13 +1,16 @@
 import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { AppState, Platform } from "react-native";
 import { supabase, supabaseConfigurationError } from "../../lib/supabase";
+import { observeAuthSession } from "./observeAuthSession";
+import { signupOutcome } from "./signupOutcome";
 
 type AuthContextValue = {
   session: Session | null;
   loading: boolean;
   error: string | null;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, username: string) => Promise<void>;
+  signUp: (email: string, password: string, username: string) => Promise<ReturnType<typeof signupOutcome>>;
   signOut: () => Promise<void>;
 };
 
@@ -24,28 +27,21 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     if (!supabase) return;
+    const { auth } = supabase;
 
-    let active = true;
-    supabase.auth.getSession().then(({ data, error: sessionError }) => {
-      if (!active) return;
-      setSession(data.session);
-      setError(sessionError?.message ?? null);
-      setLoading(false);
-    }).catch((sessionError: unknown) => {
-      if (!active) return;
-      setError(messageFor(sessionError));
+    const stopObserving = observeAuthSession(auth, (nextSession, sessionError) => {
+      setSession(nextSession);
+      setError(sessionError);
       setLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-      setError(null);
-      setLoading(false);
+    const refreshSubscription = Platform.OS === "web" ? null : AppState.addEventListener("change", (state) => {
+      void (state === "active" ? auth.startAutoRefresh() : auth.stopAutoRefresh());
     });
 
     return () => {
-      active = false;
-      subscription.unsubscribe();
+      stopObserving();
+      refreshSubscription?.remove();
     };
   }, []);
 
@@ -65,20 +61,22 @@ export function AuthProvider({ children }: PropsWithChildren) {
     async signUp(email, password, username) {
       if (!supabase) throw new Error(supabaseConfigurationError ?? "Supabase is not configured.");
       setError(null);
-      const { error: authError } = await supabase.auth.signUp({
-        email,
-        password,
-        options: { data: { username } },
-      });
-      if (authError) {
-        setError(authError.message);
-        throw authError;
+      try {
+        const { data, error: authError } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { data: { username } },
+        });
+        return signupOutcome(data.session, authError);
+      } catch (cause) {
+        setError(messageFor(cause));
+        throw cause;
       }
     },
     async signOut() {
       if (!supabase) throw new Error(supabaseConfigurationError ?? "Supabase is not configured.");
       setError(null);
-      const { error: authError } = await supabase.auth.signOut();
+      const { error: authError } = await supabase.auth.signOut({ scope: "local" });
       if (authError) {
         setError(authError.message);
         throw authError;

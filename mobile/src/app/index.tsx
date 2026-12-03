@@ -55,11 +55,11 @@ export default function HomeScreen() {
     setBusy(true);
     try {
       if (creatingAccount) {
-        await signUp(email.trim(), password, username.trim());
-        setNotice("Account request sent. If email confirmation is enabled, check your inbox to finish signing in.");
+        setNotice(await signUp(email.trim(), password, username.trim()));
       } else {
         await signIn(email.trim(), password);
       }
+      setPassword("");
     } catch {
       // AuthProvider exposes the backend's error message without logging credentials.
     } finally {
@@ -69,6 +69,7 @@ export default function HomeScreen() {
 
   return <View style={[styles.root, { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
     {loading ? <View style={styles.center}><ActivityIndicator color={colors.accent} /><Text style={{ color: colors.muted, marginTop: 12 }}>Restoring your session…</Text></View> : session ? <AuthenticatedApp
+      key={session.user.id}
       profile={profile}
       profileLoading={profileLoading}
       profileError={profileError}
