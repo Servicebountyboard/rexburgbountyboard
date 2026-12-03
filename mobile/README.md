@@ -31,8 +31,10 @@ configuration error instead of creating the Supabase client or loading fixtures.
 - `npm.cmd start` starts Expo.
 - `npm.cmd run start:clear` starts Expo with a clean Metro cache.
 - `npm.cmd run android`, `ios`, or `web` starts a platform target.
-- `npm.cmd run export:web` builds the production web bundle; it does not verify
-  native builds or live database operations.
+- `npm.cmd run export:web` builds the production web bundle.
+- `npm.cmd run export:all` builds production bundles for Android, iOS, and web.
+  Both commands clear Metro's cache before bundling so a previous export with
+  different Supabase environment values cannot supply stale JavaScript.
 - `npm.cmd run check:expo` checks SDK dependency compatibility.
 - `npm.cmd run doctor` runs the complete Expo project diagnostic.
 - `npm.cmd run typecheck` checks TypeScript.
