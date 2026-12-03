@@ -10,7 +10,8 @@ do $$
 begin
   if not exists (
     select 1 from pg_catalog.pg_policies
-    where schemaname = 'public' and tablename = 'service_tags' and cmd in ('SELECT', 'ALL')
+    where schemaname = 'public' and tablename = 'service_tags'
+      and permissive = 'PERMISSIVE' and cmd in ('SELECT', 'ALL')
   ) then
     create policy rbb_service_tags_catalog_read on public.service_tags
       for select to authenticated using ((select auth.uid()) is not null);
@@ -18,27 +19,41 @@ begin
 
   if not exists (
     select 1 from pg_catalog.pg_policies
-    where schemaname = 'public' and tablename = 'bounty_tags' and cmd in ('SELECT', 'ALL')
+    where schemaname = 'public' and tablename = 'bounty_tags'
+      and permissive = 'PERMISSIVE' and cmd in ('SELECT', 'ALL')
   ) then
     create policy rbb_bounty_tags_read on public.bounty_tags
       for select to authenticated using (true);
   end if;
+
+  -- Both lookups run with the caller's existing read permissions and RLS.
+  -- The hosted project already has this restrictive policy.
+  if not exists (
+    select 1 from pg_catalog.pg_policies
+    where schemaname = 'public' and tablename = 'bounty_tags'
+      and policyname = 'rbb_bounty_tags_require_visible_bounty'
+  ) then
+    create policy rbb_bounty_tags_require_visible_bounty on public.bounty_tags
+      as restrictive for select to anon, authenticated using (
+        (select auth.uid()) is not null and
+        exists (select 1 from public.bounties as bounty where bounty.bounty_id = bounty_tags.bounty_id) and
+        exists (select 1 from public.service_tags as tag where tag.tag_id = bounty_tags.tag_id)
+      );
+  end if;
+
+  if not pg_catalog.has_table_privilege('authenticated', 'public.service_tags', 'SELECT') then
+    grant select (tag_id, tag_name, tag_slug, icon_name, color) on public.service_tags to authenticated;
+  end if;
+  if not pg_catalog.has_table_privilege('authenticated', 'public.bounty_tags', 'SELECT') then
+    grant select (bounty_id, tag_id) on public.bounty_tags to authenticated;
+  end if;
 end $$;
 
--- Both lookups run with the caller's existing read permissions and RLS.
-create policy rbb_bounty_tags_require_visible_bounty on public.bounty_tags
-  as restrictive for select to anon, authenticated using (
-    (select auth.uid()) is not null and
-    exists (select 1 from public.bounties as bounty where bounty.bounty_id = bounty_tags.bounty_id) and
-    exists (select 1 from public.service_tags as tag where tag.tag_id = bounty_tags.tag_id)
-  );
-
-grant select (tag_id, tag_name, tag_slug, icon_name, color) on public.service_tags to authenticated;
-grant select (bounty_id, tag_id) on public.bounty_tags to authenticated;
+revoke references, trigger, truncate on public.bounty_tags, public.service_tags from anon, authenticated;
 
 -- Preserve the trusted creation path. The wrapper only writes associations
 -- for a bounty that create_bounty just returned for the authenticated caller.
-create function rbb_private.create_bounty_with_tags(
+create or replace function rbb_private.create_bounty_with_tags(
   p_title text,
   p_description text,
   p_materials text,
@@ -100,7 +115,7 @@ $$;
 revoke all on function rbb_private.create_bounty_with_tags(text, text, text, integer, text, bigint[]) from public, anon, authenticated;
 grant execute on function rbb_private.create_bounty_with_tags(text, text, text, integer, text, bigint[]) to authenticated;
 
-create function public.create_bounty_with_tags(
+create or replace function public.create_bounty_with_tags(
   p_title text,
   p_description text,
   p_materials text,

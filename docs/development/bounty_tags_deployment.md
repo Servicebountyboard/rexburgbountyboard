@@ -14,9 +14,10 @@ Read-only inspection of the hosted project on December 3, 2026 confirmed:
   association primary key, an index on `bounty_tags.tag_id`, and a
   `bounty_tags.created_at` default of `now()`. The catalog contains 12 tags
   with named icons and hex colors. There are zero bounty-tag associations.
-- RLS is already enabled on both tag tables. Neither table has a policy or
-  effective anon/authenticated read or write grants. Authenticated Board and
-  status reads already have grants and use the deployed RLS policies.
+- RLS is enabled on both tag tables. The manually applied catalog, association,
+  and restrictive visibility policies are present. Authenticated users have
+  table-level SELECT on both tables. Anonymous users have no SELECT, and neither
+  client role has INSERT, UPDATE, or DELETE.
 - The configured publishable key returned HTTP 200 on Auth settings. The
   signed-out Data API probe returned HTTP 401 and PostgreSQL code `42501`
   for both `service_tags` and `bounty_status`. The gateway accepted the key
@@ -28,18 +29,51 @@ Read-only inspection of the hosted project on December 3, 2026 confirmed:
   email, sets the posted status and reward, and writes status history.
   The existing claim helper locks the bounty, checks its stored poster and
   posted status, and rejects self-claims before inserting a claim.
-- The hosted migration history contains
-  `20261201224453_harden_security_advisor_findings` and
-  `20261202022853_optimize_passive_advisor_indexes`. Those versions are
-  missing from the checked-in history. Reconcile the histories before using
-  a bulk migration push. The bounty tag migration is absent from hosted
-  history and its RPC is absent from the deployed schema.
+- The two hosted-only migration sources, `20261201224453_harden_security_advisor_findings`
+  and `20261202022853_optimize_passive_advisor_indexes`, were restored from
+  their recorded statement text. The three legacy `20261120…` repository
+  migrations have no matching hosted ledger rows. The core XP exchange objects
+  and the authenticated read grants exist. The draft `get_xp_exchange_info()`
+  RPC is absent. Review the legacy scripts separately before a bulk push.
+  Version `20261203091140` and both new RPC functions are absent from the hosted database.
 
 The existing authenticated table-level grants also cover `bounties.address`,
 `bounties.location_lat`, `bounties.location_lng`, and `profiles.email` for
 readable rows. The tag migration and queries do not select those fields.
 Review the broader privacy issue separately with an inventory of existing
 consumers before changing their grants.
+
+### SQL Editor deployment
+
+1. In the project’s SQL Editor, run the full
+   [20261203091140 migration](../../supabase/migrations/20261203091140_create_bounty_with_tags.sql)
+   in one execution. It retains existing tag policies and table-level SELECT
+   grants, repeats the existing privilege revocations, and creates both RPC
+   functions in a transaction. No separate policy setup script is needed.
+2. After it commits, check the RPC installation with this read-only query:
+
+   ```sql
+   select n.nspname as schema_name,
+          p.prosecdef as security_definer,
+          has_function_privilege('authenticated', p.oid, 'execute') as authenticated_execute,
+          has_function_privilege('anon', p.oid, 'execute') as anon_execute
+   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where p.proname = 'create_bounty_with_tags'
+     and n.nspname in ('public', 'rbb_private');
+   ```
+
+   Expect two rows. Only `rbb_private` should show `security_definer = true`.
+   Both rows should grant execute to `authenticated` and deny it to `anon`.
+3. SQL Editor execution does not record a CLI migration. An authorized operator
+   can record **only this version** after confirming it applied successfully.
+   From a checkout containing the migration, the Supabase CLI v3 command is:
+
+   ```bash
+   supabase migration repair --remote=hnqqbclzrxypukgmdajx --status applied 20261203091140
+   ```
+
+   Check `supabase_migrations.schema_migrations` afterward. Leave the three
+   legacy versions out of this repair until their effects are reconciled.
 
 ### Staging checklist
 
@@ -64,10 +98,8 @@ consumers before changing their grants.
    status and reward rules when called by the wrapper, and returns the new
    bounty ID. Verify that `request_claim` enforces the current status and
    rejects self-claims based on the stored poster and authenticated caller.
-4. Reconcile the target's migration history before applying this reviewed
-   migration in staging. The migrations directory also contains historical
-   scripts with their own deployment notes. Run database advisors and the
-   acceptance checks below before approving the production deployment.
+4. Run database advisors and the acceptance checks below before approving
+   production deployment.
 
 The create RPC grants execute access to authenticated users and grants no
 direct client write access. Its fixed search path and ownership check constrain

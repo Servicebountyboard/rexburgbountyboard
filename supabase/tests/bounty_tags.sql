@@ -45,10 +45,56 @@ insert into public.service_tags values
   (1, 'Outdoor work', 'outdoor-work', null, null),
   (2, 'Recycling', 'recycling', null, null);
 
+\if :{?hosted_policies}
+  alter table public.service_tags enable row level security;
+  alter table public.bounty_tags enable row level security;
+  grant select on public.bounty_tags, public.service_tags to authenticated;
+  create policy rbb_service_tags_catalog_read on public.service_tags
+    for select to authenticated using ((select auth.uid()) is not null);
+  create policy rbb_bounty_tags_read on public.bounty_tags
+    for select to authenticated using (true);
+  create policy rbb_bounty_tags_require_visible_bounty on public.bounty_tags
+    as restrictive for select to anon, authenticated using (
+      (select auth.uid()) is not null and
+      exists (select 1 from public.bounties b where b.bounty_id = bounty_tags.bounty_id) and
+      exists (select 1 from public.service_tags t where t.tag_id = bounty_tags.tag_id)
+    );
+\else
+  grant references, trigger, truncate on public.bounty_tags, public.service_tags to anon, authenticated;
+\endif
+
+create temporary table existing_tag_policies as
+select oid, polname, polpermissive, polcmd, polroles, polqual::text, polwithcheck::text
+from pg_policy where polrelid in ('public.bounty_tags'::regclass, 'public.service_tags'::regclass);
+
+\ir ../migrations/20261203091140_create_bounty_with_tags.sql
 \ir ../migrations/20261203091140_create_bounty_with_tags.sql
 
 do $$
 begin
+  if exists (
+    select * from existing_tag_policies
+    except
+    select oid, polname, polpermissive, polcmd, polroles, polqual::text, polwithcheck::text
+    from pg_policy where polrelid in ('public.bounty_tags'::regclass, 'public.service_tags'::regclass)
+  ) then
+    raise exception 'An existing tag policy changed';
+  end if;
+  if exists (
+    select from (values ('anon'), ('authenticated')) as roles(role_name)
+    cross join (values ('public.bounty_tags'), ('public.service_tags')) as tables(table_name)
+    where has_table_privilege(role_name, table_name, 'REFERENCES,TRIGGER,TRUNCATE')
+  ) then
+    raise exception 'A client role still has non-read table privileges';
+  end if;
+  if exists (select from existing_tag_policies)
+    and not (
+      has_table_privilege('authenticated', 'public.bounty_tags', 'SELECT')
+      and has_table_privilege('authenticated', 'public.service_tags', 'SELECT')
+    )
+  then
+    raise exception 'Existing table-level read grants changed';
+  end if;
   if (select prosecdef from pg_proc where oid =
     'public.create_bounty_with_tags(text,text,text,integer,text,bigint[])'::regprocedure)
     or not (select prosecdef from pg_proc where oid =
