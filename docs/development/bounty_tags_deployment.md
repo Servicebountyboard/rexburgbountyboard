@@ -4,7 +4,8 @@ Deploy [the migration](../../supabase/migrations/20261203091140_create_bounty_wi
 before releasing the matching mobile bundle. The migration adds a single
 transactional create RPC and keeps the original `create_bounty` signature
 available for existing clients. It uses the existing tag catalog and bounty/tag
-relationships. The review copy has not been applied to the hosted project.
+relationships. The hosted project has both RPCs installed from the manual SQL
+Editor execution. The hosted migration ledger still needs the version recorded.
 
 ## Database review
 
@@ -35,7 +36,9 @@ Read-only inspection of the hosted project on December 3, 2026 confirmed:
   migrations have no matching hosted ledger rows. The core XP exchange objects
   and the authenticated read grants exist. The draft `get_xp_exchange_info()`
   RPC is absent. Review the legacy scripts separately before a bulk push.
-  Version `20261203091140` and both new RPC functions are absent from the hosted database.
+  Version `20261203091140` is missing from the ledger. Both deployed RPC bodies,
+  execution grants, security modes, and fixed search paths matched the
+  repository on the post-deployment check.
 
 The existing authenticated table-level grants also cover `bounties.address`,
 `bounties.location_lat`, `bounties.location_lng`, and `profiles.email` for
@@ -44,6 +47,9 @@ Review the broader privacy issue separately with an inventory of existing
 consumers before changing their grants.
 
 ### SQL Editor deployment
+
+For the current hosted project, steps 1 and 2 are complete. Step 3 requires
+an operator with migration-ledger write access.
 
 1. In the project’s SQL Editor, run the full
    [20261203091140 migration](../../supabase/migrations/20261203091140_create_bounty_with_tags.sql)
