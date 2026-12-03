@@ -8,6 +8,41 @@ relationships. The review copy has not been applied to the hosted project.
 
 ## Database review
 
+Read-only inspection of the hosted project on December 3, 2026 confirmed:
+
+- PostgreSQL 17.6 has both tag tables, the expected foreign keys, a composite
+  association primary key, an index on `bounty_tags.tag_id`, and a
+  `bounty_tags.created_at` default of `now()`. The catalog contains 12 tags
+  with named icons and hex colors. There are zero bounty-tag associations.
+- RLS is already enabled on both tag tables. Neither table has a policy or
+  effective anon/authenticated read or write grants. Authenticated Board and
+  status reads already have grants and use the deployed RLS policies.
+- The configured publishable key returned HTTP 200 on Auth settings. The
+  signed-out Data API probe returned HTTP 401 and PostgreSQL code `42501`
+  for both `service_tags` and `bounty_status`. The gateway accepted the key
+  and PostgreSQL denied the anonymous role access. Keep tag reads authenticated.
+- The existing create and claim RPCs expose invoker wrappers in `public`
+  and use definer helpers in `rbb_private`. The Data API rejected
+  `Accept-Profile: rbb_private` with `PGRST106`. The revised migration
+  follows that arrangement. The existing create helper enforces confirmed
+  email, sets the posted status and reward, and writes status history.
+  The existing claim helper locks the bounty, checks its stored poster and
+  posted status, and rejects self-claims before inserting a claim.
+- The hosted migration history contains
+  `20261201224453_harden_security_advisor_findings` and
+  `20261202022853_optimize_passive_advisor_indexes`. Those versions are
+  missing from the checked-in history. Reconcile the histories before using
+  a bulk migration push. The bounty tag migration is absent from hosted
+  history and its RPC is absent from the deployed schema.
+
+The existing authenticated table-level grants also cover `bounties.address`,
+`bounties.location_lat`, `bounties.location_lng`, and `profiles.email` for
+readable rows. The tag migration and queries do not select those fields.
+Review the broader privacy issue separately with an inventory of existing
+consumers before changing their grants.
+
+### Staging checklist
+
 1. In the target project, inspect the columns, foreign keys, primary keys,
    defaults, indexes, and grants for `bounties`, `bounty_status`,
    `bounty_tags`, and `service_tags`. Confirm the Data API exposes the two

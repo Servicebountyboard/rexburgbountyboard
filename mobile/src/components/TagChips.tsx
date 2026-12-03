@@ -2,6 +2,13 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { ServiceTag } from "../features/bounty/bountyRepository";
 import type { AppColors } from "../theme";
 
+// Glyphs for icon names used by the catalog. Tags and their labels come from Supabase.
+const tagIcons = new Map([
+  ["book-open", "📖"], ["calendar", "📅"], ["car", "🚗"], ["house", "⌂"],
+  ["laptop", "💻"], ["mountain", "⛰"], ["package", "📦"], ["palette", "🎨"],
+  ["paw-print", "🐾"], ["settings", "⚙"], ["sparkles", "✦"], ["wrench", "🔧"],
+]);
+
 export function TagChips({ tags, colors, selectedIds = [], action, onToggle }: {
   tags: ServiceTag[];
   colors: AppColors;
@@ -15,13 +22,14 @@ export function TagChips({ tags, colors, selectedIds = [], action, onToggle }: {
     {tags.map((tag) => {
       const selected = selectedIds.includes(tag.tag_id);
       const accent = tag.color && /^#[\da-f]{6}$/i.test(tag.color) ? tag.color : colors.accent;
-      const icon = tag.icon_name && /^\p{Extended_Pictographic}\uFE0F?$/u.test(tag.icon_name) ? tag.icon_name : null;
+      const icon = tag.icon_name && (tagIcons.get(tag.icon_name) ??
+        (/^\p{Extended_Pictographic}\uFE0F?$/u.test(tag.icon_name) ? tag.icon_name : null));
       const style = [styles.chip, {
         borderColor: selected ? colors.accent : colors.line,
         backgroundColor: selected ? colors.accentSoft : colors.surface,
       }];
       const content = <>
-        {icon ? <Text accessible={false}>{icon}</Text> : <View style={[styles.dot, { backgroundColor: accent }]} />}
+        {icon ? <Text accessible={false} style={{ color: accent }}>{icon}</Text> : <View style={[styles.dot, { backgroundColor: accent }]} />}
         <Text style={{ color: colors.text }}>{tag.tag_name}{action ? " ×" : ""}</Text>
       </>;
       return onToggle ? <Pressable key={tag.tag_id}

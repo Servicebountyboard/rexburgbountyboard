@@ -117,8 +117,8 @@ export function BoardScreen({ colors, onProfile, userId }: { colors: AppColors; 
       setCreateError("Estimated time must be between 1 and 1,440 minutes.");
       return;
     }
-    if (materials.length > 1000 || address.length > 300) {
-      setCreateError("Materials or address exceeds the allowed length.");
+    if (materials.length > 1000 || address.trim().length > 255) {
+      setCreateError("Use up to 1,000 characters for materials and 255 for the meeting address.");
       return;
     }
 

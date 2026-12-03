@@ -3,6 +3,8 @@
 create role anon;
 create role authenticated;
 create schema auth;
+create schema rbb_private;
+grant usage on schema rbb_private to authenticated;
 create function auth.uid() returns uuid language sql stable as
 $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema auth to anon, authenticated;
@@ -23,6 +25,7 @@ create table public.service_tags (
 create table public.bounty_tags (
   bounty_id bigint references public.bounties,
   tag_id bigint references public.service_tags,
+  created_at timestamptz not null default now(),
   primary key (bounty_id, tag_id)
 );
 
@@ -31,7 +34,7 @@ grant select on public.bounties to authenticated;
 create policy visible_bounties on public.bounties for select to authenticated
   using (posted or poster_id = auth.uid());
 
-create function public.create_bounty(
+create function rbb_private.create_bounty(
   p_title text, p_description text, p_materials text,
   p_estimated_minutes integer, p_address text
 ) returns bigint language sql security definer set search_path = '' as $$
@@ -43,6 +46,18 @@ insert into public.service_tags values
   (2, 'Recycling', 'recycling', null, null);
 
 \ir ../migrations/20261203091140_create_bounty_with_tags.sql
+
+do $$
+begin
+  if (select prosecdef from pg_proc where oid =
+    'public.create_bounty_with_tags(text,text,text,integer,text,bigint[])'::regprocedure)
+    or not (select prosecdef from pg_proc where oid =
+      'rbb_private.create_bounty_with_tags(text,text,text,integer,text,bigint[])'::regprocedure)
+  then
+    raise exception 'Unexpected privilege context for bounty creation';
+  end if;
+end;
+$$;
 
 -- Force an association failure after the parent insert to test atomicity.
 create function public.reject_test_association() returns trigger language plpgsql as $$
@@ -87,11 +102,17 @@ begin
   end loop;
 
   begin
+    perform public.create_bounty_with_tags('Invalid address', 'Test', null, 5, repeat('a', 256), '{}');
+    raise exception 'Oversized address was accepted';
+  exception when invalid_parameter_value then null;
+  end;
+
+  begin
     perform public.create_bounty_with_tags('Fail association', 'Test', null, 5, null, '{1}');
     raise exception 'Unexpected success after association failure';
   exception when check_violation then null;
   end;
-  if exists (select from public.bounties where title in ('Invalid tags', 'Fail association')) then
+  if exists (select from public.bounties where title in ('Invalid tags', 'Invalid address', 'Fail association')) then
     raise exception 'Failed creation left a parent row';
   end if;
 
