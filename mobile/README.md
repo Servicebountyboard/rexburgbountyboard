@@ -1,6 +1,6 @@
 # Mobile application
 
-The client declares Expo SDK 58 and uses Expo Router, React Native, React 19,
+The client declares Expo SDK 57 and uses Expo Router, React Native, React 19,
 and TypeScript. Node.js 22.13.0 or newer and npm are required.
 
 ## Setup
@@ -31,12 +31,15 @@ configuration error instead of creating the Supabase client or loading fixtures.
 - `npm.cmd start` starts Expo.
 - `npm.cmd run start:clear` starts Expo with a clean Metro cache.
 - `npm.cmd run android`, `ios`, or `web` starts a platform target.
-- `npm.cmd run export:web` builds the production web bundle; it does not verify
-  native builds or live database operations.
+- `npm.cmd run export:web` builds the production web bundle.
+- `npm.cmd run export:all` builds production bundles for Android, iOS, and web.
+  Both commands clear Metro's cache before bundling so a previous export with
+  different Supabase environment values cannot supply stale JavaScript.
 - `npm.cmd run check:expo` checks SDK dependency compatibility.
 - `npm.cmd run doctor` runs the complete Expo project diagnostic.
 - `npm.cmd run typecheck` checks TypeScript.
 - `npm.cmd run lint` checks source quality.
+- `npm.cmd test` runs the repository and authentication regression tests.
 
 ## Application and database status
 
@@ -46,6 +49,9 @@ configuration error instead of creating the Supabase client or loading fixtures.
   are present. Auth sessions persist using AsyncStorage on native platforms and
   the Supabase client's default browser storage on web. Theme preference is also
   stored locally; domain records are requested from Supabase.
+- A previously authenticated installation or browser profile can restore its
+  session. Cloning the repository does not copy that session. On a shared
+  device, use **Profile → Account Settings → Sign out** before handing it off.
 - `src/components/AuthenticatedApp.tsx` renders Chat, Board, and Profile tabs.
   Profile provides My Bounties, My Reviews, Stats & History, Notifications, and
   Account Settings.
@@ -55,8 +61,11 @@ configuration error instead of creating the Supabase client or loading fixtures.
   reads, and XP-to-gold exchange.
 - The exchange UI requests the server's rate and available XP. The SQL design
   keeps lifetime XP separate from spendable XP; deployment must be confirmed.
+- The Board lets posters select catalog tags when posting. Tags appear on Board
+  cards, details, and My Posts. Title search matches alongside any selected tag.
+  See the [deployment and verification steps](../docs/development/bounty_tags_deployment.md).
 - Friend messaging is shown as unavailable. Public profile browsing/editing,
-  service-tag selection, attachments, and password recovery are not implemented
+  profile service-tag editing, attachments, and password recovery are not implemented
   in the current screens. Do not infer their support from planning documents.
 - Legacy `src/data/fixtures.ts` and `previewRepository.ts` are outside the active
   screen import path and must not supply fallback application records.

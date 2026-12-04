@@ -15,7 +15,7 @@ rexburg-site-plan/     Historical HTML/CSS planning reference
 ## Local development
 
 Prerequisites: Node.js 22.13.0 or newer and npm. The mobile package currently
-declares Expo SDK 58.
+declares Expo SDK 57.
 
 Create `mobile/.env.local` using the variable names in `mobile/.env.example`:
 
@@ -41,6 +41,7 @@ Run these from `mobile/` before opening a pull request:
 ```powershell
 npm.cmd run typecheck
 npm.cmd run lint
+npm.cmd test
 npm.cmd run check:expo
 npm.cmd run doctor
 npm.cmd run export:web
@@ -57,6 +58,11 @@ in `mobile/src/lib/supabase.ts`. With configuration present, the client is
 initialized by the running app. Source code connects profiles, bounty browsing
 and creation, claims, work review, bounty chat, notifications, ratings, reward
 history, and XP-to-gold exchange to database queries or RPCs.
+
+The Board combines title search with optional Supabase service tags. A bounty
+matches if its title matches and it has any selected tag. Tagged posting and
+tag reads require the database release described in
+[Bounty tag deployment](docs/development/bounty_tags_deployment.md).
 
 Friends-only direct messaging is not implemented in the current UI. Legacy
 preview fixtures remain under `mobile/src/data/` but are not imported by the

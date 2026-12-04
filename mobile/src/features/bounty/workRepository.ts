@@ -1,4 +1,5 @@
 import { supabase } from "../../lib/supabase";
+import { BOUNTY_TAG_SELECTION, mapBountyTags } from "./bountyRepository";
 
 export type WorkClaim = {
   claimId: number;
@@ -79,7 +80,7 @@ export async function listWorkClaims(userId: string): Promise<WorkClaim[]> {
 export async function listMyPostedBounties(userId: string) {
   if (!supabase) throw new Error("Supabase is not configured.");
   const { data, error } = await supabase.from("bounties")
-    .select("bounty_id,title,description,reward_points,created_at,status:bounty_status!bounties_bounty_status_id_fkey(status_name)")
+    .select(`bounty_id,title,description,reward_points,created_at,status:bounty_status!bounties_bounty_status_id_fkey(status_name),${BOUNTY_TAG_SELECTION}`)
     .eq("poster_id", userId)
     .order("created_at", { ascending: false })
     .range(0, 49);
@@ -91,6 +92,7 @@ export async function listMyPostedBounties(userId: string) {
     rewardPoints: row.reward_points,
     createdAt: row.created_at,
     status: one(row.status)?.status_name ?? "UNKNOWN",
+    tags: mapBountyTags(row.tags),
   }));
 }
 

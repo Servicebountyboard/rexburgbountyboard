@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { Alert, Keyboard, StyleSheet, View } from "react-native";
 import { useAuth } from "../features/auth/AuthProvider";
 import type { OwnProfile } from "../features/profile/profileRepository";
 import { palettes, type ThemeMode } from "../theme";
@@ -38,10 +38,12 @@ export function AuthenticatedApp({
   };
 
   const openAccountSettingsFromHeader = () => {
+    Keyboard.dismiss();
     setOpenAccountSettings(true);
     setActiveTab("Profile");
   };
   const changeTab = (tab: Tab) => {
+    Keyboard.dismiss();
     if (tab === "Profile") setOpenAccountSettings(false);
     setActiveTab(tab);
   };

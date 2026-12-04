@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { TagChips } from "./TagChips";
 import { AppButton, Surface } from "./ui";
 import {
   decideClaim,
@@ -54,6 +56,7 @@ export function WorkScreen({ userId, colors }: { userId: string; colors: AppColo
       {posts.length ? posts.map((post) => <Surface key={post.id} colors={colors} style={styles.card}>
         <View style={styles.cardTop}><Text style={[styles.title, { color: colors.text, flex: 1 }]}>{post.title}</Text><Text style={[styles.status, { color: colors.accentStrong, backgroundColor: colors.accentSoft }]}>{post.status}</Text></View>
         <Text numberOfLines={2} style={{ color: colors.muted, lineHeight: 20 }}>{post.description}</Text>
+        <TagChips tags={post.tags} colors={colors} />
         <View style={styles.cardBottom}><Text style={{ color: colors.muted }}>Bounty #{post.id}</Text><Text style={{ color: colors.text, fontWeight: "700" }}>{post.rewardPoints} XP</Text></View>
       </Surface>) : <Empty colors={colors} text="You haven't posted any bounties yet." />}
     </ScrollView> : <ScrollView contentContainerStyle={styles.list}>
@@ -162,7 +165,7 @@ export function BountyChatModal({ bounty, userId, colors, onClose }: { bounty: {
   }, [activeBountyId, offset, refresh]);
 
   const send = async () => {
-    if (!activeBountyId || !draft.trim()) return;
+    if (!activeBountyId || !draft.trim() || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -177,12 +180,15 @@ export function BountyChatModal({ bounty, userId, colors, onClose }: { bounty: {
     }
   };
 
-  return <Modal visible={Boolean(bounty)} animationType="slide" transparent onRequestClose={onClose}>
-    <View style={styles.backdrop}><View style={[styles.chatSheet, { backgroundColor: colors.background }]}>
+  const close = () => { Keyboard.dismiss(); onClose(); };
+
+  return <Modal visible={Boolean(bounty)} animationType="slide" transparent onRequestClose={close}>
+    <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === "web" ? undefined : "padding"}>
+      <SafeAreaView edges={["bottom", "left", "right"]} style={[styles.chatSheet, { backgroundColor: colors.background }]}>
       <View style={[styles.handle, { backgroundColor: colors.line }]} />
-      <View style={styles.cardTop}><View style={{ flex: 1 }}><Text style={[styles.title, { color: colors.text }]}>{bounty?.title}</Text><Text style={{ color: colors.muted, marginTop: 4 }}>Bounty conversation</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Close conversation" onPress={onClose} style={[styles.close, { backgroundColor: colors.surfaceAlt }]}><Text style={{ color: colors.text }}>×</Text></Pressable></View>
+      <View style={styles.cardTop}><View style={{ flex: 1 }}><Text style={[styles.title, { color: colors.text }]}>{bounty?.title}</Text><Text style={{ color: colors.muted, marginTop: 4 }}>Bounty conversation</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Close conversation" onPress={close} style={[styles.close, { backgroundColor: colors.surfaceAlt }]}><Text style={{ color: colors.text }}>×</Text></Pressable></View>
       {offset < 100 ? <AppButton colors={colors} label="Load older messages" secondary onPress={() => setOffset((value) => value + 50)} /> : null}
-      <ScrollView style={styles.messages} contentContainerStyle={styles.messageList}>
+      <ScrollView style={styles.messages} contentContainerStyle={styles.messageList} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}>
         {loadedBountyId === activeBountyId && messages.length ? messages.map((message) => {
           const sender = Array.isArray(message.sender) ? message.sender[0] : message.sender;
           const mine = message.sender_id === userId;
@@ -198,7 +204,8 @@ export function BountyChatModal({ bounty, userId, colors, onClose }: { bounty: {
         <TextInput accessibilityLabel="Type a bounty message" maxLength={2000} value={draft} onChangeText={setDraft} placeholder="Message the approved participant…" placeholderTextColor={colors.muted} style={[styles.composerInput, { color: colors.text }]} onSubmitEditing={() => { void send(); }} returnKeyType="send" />
         <AppButton colors={colors} label={busy ? "Sending…" : "Send"} disabled={busy || !draft.trim()} onPress={() => { void send(); }} />
       </View>
-    </View></View>
+      </SafeAreaView>
+    </KeyboardAvoidingView>
   </Modal>;
 }
 
@@ -206,5 +213,5 @@ const styles = StyleSheet.create({
   root: { flex: 1 }, segment: { flexDirection: "row", borderWidth: 1, borderRadius: 13, padding: 3, marginHorizontal: 16, marginBottom: 12 }, segmentItem: { flex: 1, minHeight: 42, borderRadius: 10, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   list: { paddingHorizontal: 16, paddingBottom: 16, gap: 10 }, card: { padding: 14, gap: 10 }, cardTop: { flexDirection: "row", alignItems: "center", gap: 9 }, title: { fontSize: 16, fontWeight: "800", lineHeight: 22 }, status: { fontSize: 10, fontWeight: "800", paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, overflow: "hidden" }, cardBottom: { flexDirection: "row", justifyContent: "space-between" },
   stateCard: { marginHorizontal: 16, padding: 20, alignItems: "center", gap: 12 }, loading: { flex: 1, alignItems: "center", justifyContent: "center" }, actionGroup: { gap: 8, marginTop: 4 }, actionRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 }, feedback: { minHeight: 48, borderWidth: 1, borderRadius: 12, padding: 11, textAlignVertical: "top" }, ratingRow: { flexDirection: "row", gap: 8 }, ratingButton: { width: 42, height: 42, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "flex-end" }, chatSheet: { height: "88%", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 20, gap: 10 }, handle: { width: 40, height: 4, alignSelf: "center", borderRadius: 4 }, close: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" }, messages: { flex: 1 }, messageList: { gap: 8, paddingVertical: 8 }, messageBubble: { maxWidth: "86%", borderWidth: 1, borderRadius: 15, padding: 10, gap: 4 }, composer: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderRadius: 14, padding: 6 }, composerInput: { flex: 1, minHeight: 42, paddingHorizontal: 8 },
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "flex-end" }, chatSheet: { height: "88%", flexShrink: 1, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, gap: 10 }, handle: { width: 40, height: 4, alignSelf: "center", borderRadius: 4 }, close: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" }, messages: { flex: 1, minHeight: 0 }, messageList: { gap: 8, paddingVertical: 8 }, messageBubble: { maxWidth: "86%", borderWidth: 1, borderRadius: 15, padding: 10, gap: 4 }, composer: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderRadius: 14, padding: 6 }, composerInput: { flex: 1, minHeight: 42, paddingHorizontal: 8 },
 });

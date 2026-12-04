@@ -36,10 +36,12 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "export:web": "expo export --platform web",
+    "export:web": "expo export --clear --platform web",
+    "export:all": "expo export --clear --platform all",
     "check:expo": "expo install --check",
     "doctor": "npx expo-doctor@latest",
     "lint": "eslint . --no-cache",
+    "test": "node --test",
     "typecheck": "tsc --noEmit"
   },
   "private": true
