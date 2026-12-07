@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import type { TextInputInstance } from "react-native";
 import { AppButton, AppHeader, Reward, Surface } from "./ui";
 import { createBounty, listBoardBounties, listServiceTags, requestBountyClaim, type BoardBounty, type ServiceTag } from "../features/bounty/bountyRepository";
 import { TagChips } from "./TagChips";
@@ -33,8 +34,8 @@ export function BoardScreen({ colors, onProfile, userId }: { colors: AppColors; 
   const [createError, setCreateError] = useState<string | null>(null);
   const [claimBusy, setClaimBusy] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
-  const titleInputRef = useRef<TextInput>(null);
-  const descriptionInputRef = useRef<TextInput>(null);
+  const titleInputRef = useRef<TextInputInstance>(null);
+  const descriptionInputRef = useRef<TextInputInstance>(null);
   const needsCatalog = showCreate || showFilters;
   const query = JSON.stringify([search, filters, refreshKey]);
   const [result, setResult] = useState<BoardResult>({ userId: "", query: "", items: [], loading: true, error: null, hasMore: false });
