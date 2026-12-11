@@ -3,6 +3,16 @@
 Rexburg Bounty Board is an Expo/React Native application for coordinating
 one-on-one acts of service in Rexburg, Idaho.
 
+# Team Members
+- Bridger
+- Bryce
+- Kona
+- Sam
+
+## Software Description
+The Rexburg Bounty Board is an app that allows smaller end service opportunities to be found with ease.
+People with needs can ask for service and those looking to do service can help using our bounty board.
+
 ## Repository structure
 
 ```text
@@ -72,3 +82,15 @@ Repository wiring does not establish that deployed tables, grants, policies,
 or RPCs support every operation. Migration files distinguish owner-reported
 application from unapplied drafts. Confirm deployment state and exercise real
 workflows before claiming live integration is verified.
+
+## Reflections
+
+What was learned?
+- Creating a large scale application in a group project setting
+- Creating said app using AI effectively
+- How to follow a workflow and work using agents
+- Front end, back end, and database administration
+What can be improved?
+- Front end security
+Future Plans
+- Sponsored Bounties
